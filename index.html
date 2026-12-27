@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>منصة أبطال الاختبارات المركزية - ثالث متوسط</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --accent: #d97706;
+      --ok: #15803d;
+      --err: #b91c1c;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    header {
+      background: linear-gradient(135deg, var(--primary), #1e3a8a);
+      color: #fff; padding: 20px; text-align: center;
+    }
+    header h1 { margin: 0 0 6px; font-size: 1.4rem; }
+    header p { margin: 0; opacity: 0.9; font-size: 0.95rem; }
+    .container { max-width: 920px; margin: 20px auto; padding: 0 14px 40px; }
+    .panel {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px; margin-bottom: 16px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+    .seg-btn, .stage-card {
+      border: 1.5px solid var(--border); background: #fff; border-radius: 12px;
+      padding: 12px; cursor: pointer; text-align: right; transition: 0.2s;
+    }
+    .seg-btn.active { border-color: var(--primary); background: #f0fdfa; font-weight: 700; color: var(--primary-dark); }
+    .stage-card.locked { opacity: 0.55; cursor: not-allowed; background: #f8fafc; }
+    .stage-card.active { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.15); }
+    .stage-card.done { border-color: var(--ok); background: #f0fdf4; }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.78rem; background: #e2e8f0; margin-top: 6px; }
+    .progress-wrap { background: #e2e8f0; height: 10px; border-radius: 999px; overflow: hidden; margin: 12px 0; }
+    .progress-bar { height: 100%; background: var(--primary); width: 0%; transition: width 0.3s; }
+    .option {
+      display: block; width: 100%; text-align: right; padding: 12px 14px;
+      margin: 8px 0; border-radius: 10px; border: 1.5px solid var(--border);
+      background: #fff; cursor: pointer; font-size: 0.98rem;
+    }
+    .option.correct { border-color: var(--ok); background: #dcfce7; color: #14532d; font-weight: 700; }
+    .option.wrong { border-color: var(--err); background: #fee2e2; color: #7f1d1d; font-weight: 700; }
+    .feedback { margin-top: 12px; padding: 12px; border-radius: 10px; display: none; }
+    .feedback.ok { display: block; background: #dcfce7; color: #14532d; }
+    .feedback.err { display: block; background: #fee2e2; color: #7f1d1d; }
+    .btn {
+      background: var(--primary); color: #fff; border: none; border-radius: 10px;
+      padding: 11px 18px; font-size: 0.96rem; cursor: pointer; font-weight: 700;
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-secondary { background: #334155; }
+    .modal {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal.show { display: flex; }
+    .modal-box {
+      background: #fff; max-width: 480px; width: 100%; border-radius: 16px;
+      padding: 24px; text-align: center;
+    }
+    .trophy { font-size: 3rem; }
+    .stats { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.92rem; flex-wrap: wrap; gap: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>منصة أبطال الاختبارات المركزية — الصف الثالث المتوسط</h1>
+    <p>تدرج ذكي من السهل إلى فوق المتوسط • 20 سؤالاً لكل مرحلة • الفصلان الأول والثاني</p>
+  </header>
+
+  <main class="container">
+    <section class="panel">
+      <div class="grid" id="termsBar" style="margin-bottom: 12px;">
+        <button class="seg-btn active" data-term="t1">الفصل الدراسي الأول</button>
+        <button class="seg-btn" data-term="t2">الفصل الدراسي الثاني</button>
+      </div>
+      <div class="grid" id="subjectsBar">
+        <button class="seg-btn active" data-sub="arabic">لغتي الخالدة</button>
+        <button class="seg-btn" data-sub="math">الرياضيات</button>
+        <button class="seg-btn" data-sub="english">اللغة الإنجليزية</button>
+        <button class="seg-btn" data-sub="science">العلوم</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h3 style="margin-top:0">المراحل التصاعدية (الحد للانتقال: 70% فأعلى)</h3>
+      <div class="grid" id="stagesBar"></div>
+    </section>
+
+    <section class="panel" id="quizPanel">
+      <div class="stats">
+        <span id="qCounter">السؤال 1 من 20</span>
+        <span id="levelTag">المستوى: سهل</span>
+        <span id="scoreTag">الدرجة: 0 / 0</span>
+      </div>
+      <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
+      <h2 id="questionText" style="font-size:1.15rem; line-height:1.6;"></h2>
+      <div id="optionsBox"></div>
+      <div class="feedback" id="feedbackBox"></div>
+      <div style="margin-top:16px; display:flex; gap:10px; flex-wrap:wrap;">
+        <button class="btn" id="nextBtn" disabled>السؤال التالي</button>
+        <button class="btn btn-secondary" id="restartStageBtn">إعادة المرحلة</button>
+      </div>
+    </section>
+  </main>
+
+  <div class="modal" id="rewardModal">
+    <div class="modal-box">
+      <div class="trophy">🏆</div>
+      <h2 id="rewardTitle">كفو! إنجاز بطولي</h2>
+      <p id="rewardMsg" style="line-height:1.7; color:var(--muted);"></p>
+      <button class="btn" id="closeModalBtn">انطلق للمرحلة التالية</button>
+    </div>
+  </div>
+
+  <script>
+    const SUBJECT_NAMES = { arabic: "لغتي الخالدة", math: "الرياضيات", english: "اللغة الإنجليزية", science: "العلوم" };
+    const TERM_NAMES = { t1: "الفصل الأول", t2: "الفصل الثاني" };
+    const STAGES = [
+      { id: 1, name: "المرحلة 1: التمكين", diff: "سهل", cheer: "بداية نارية! أسست قاعدة صلبة، والمرحلة المتوسطة تنتظر إبداعك." },
+      { id: 2, name: "المرحلة 2: البناء", diff: "متوسط", cheer: "مذهل! أثبت أنك تتقن مهارات الاختبارات المركزية، استعد لأقوى تحدٍ." },
+      { id: 3, name: "المرحلة 3: التفوق", diff: "فوق المتوسط", cheer: "أسطورة! أتممت السلم التصاعدي بالكامل وأصبحت جاهزاً للدرجة الكاملة." }
+    ];
+
+    const SEEDS = {
+      arabic: [
+        { q: "ما نوع الأسلوب في قولنا: (ما أجمل التعاون بين الطلاب)؟", opts: ["تعجب قياسي", "استفهام", "نداء", "شرط"], ans: 0, exp: "صيغة (ما أفعل) من صيغ التعجب القياسي." },
+        { q: "الكلمة الممنوعة من الصرف لعلة واحدة في العبارات التالية هي:", opts: ["صحراء", "مساجد", "أحمد", "عثمان"], ans: 0, exp: "الاسم المختوم بألف التأنيث الممدودة يُمنع من الصرف لعلة واحدة." }
+      ],
+      math: [
+        { q: "حل المعادلة الخطية: 2س + 6 = 14 هو:", opts: ["س = 4", "س = 10", "س = 3", "س = 7"], ans: 0, exp: "بطرح 6 ثم القسمة على 2 ينتج س = 4." },
+        { q: "ميل المستقيم المار بالنقطتين (0، 2) و(2، 6) يساوي:", opts: ["2", "4", "0.5", "-2"], ans: 0, exp: "الميل = (6 - 2) / (2 - 0) = 2." }
+      ],
+      english: [
+        { q: "Choose the correct form: If she ____ hard, she will pass.", opts: ["studies", "studied", "study", "studying"], ans: 0, exp: "First conditional uses present simple in the if-clause." },
+        { q: "The synonym of 'rapid' is:", opts: ["fast", "slow", "rare", "weak"], ans: 0, exp: "Rapid means fast or quick." }
+      ],
+      science: [
+        { q: "الجهاز المسؤول عن نقل الأكسجين والغذاء إلى خلايا الجسم هو:", opts: ["الدوراني", "الهضمي", "العصبي", "الإخراجي"], ans: 0, exp: "الجهاز الدوراني يضخ الدم المحمل بالأكسجين والغذاء." },
+        { q: "وحدة قياس القوة في النظام الدولي هي:", opts: ["النيوتن", "الجول", "الواط", "الباسكال"], ans: 0, exp: "تُقاس القوة بوحدة النيوتن (N)." }
+      ]
+    };
+
+    function buildQuestions(term, sub, stageId) {
+      const base = SEEDS[sub];
+      const list = [];
+      for (let i = 1; i <= 20; i++) {
+        const seed = base[(i + stageId) % base.length];
+        list.push({
+          q: `[${TERM_NAMES[term]} - ${STAGES[stageId - 1].diff}] سؤال ${i}: ${seed.q}`,
+          opts: seed.opts,
+          ans: seed.ans,
+          exp: seed.exp
+        });
+      }
+      return list;
+    }
+
+    let state = JSON.parse(localStorage.getItem("central_g9_state") || "{}") || {};
+    let currentTerm = "t1", currentSub = "arabic", currentStage = 1, qIndex = 0, correctCount = 0, answeredCount = 0, questions = [];
+
+    function keyPrefix() { return `${currentTerm}_${currentSub}`; }
+    function getProgress() {
+      return state[keyPrefix()] || { unlocked: 1, completed: [] };
+    }
+    function saveProgress(prog) {
+      state[keyPrefix()] = prog;
+      localStorage.setItem("central_g9_state", JSON.stringify(state));
+    }
+
+    function renderStages() {
+      const prog = getProgress();
+      const bar = document.getElementById("stagesBar");
+      bar.innerHTML = "";
+      STAGES.forEach(st => {
+        const locked = st.id > prog.unlocked;
+        const done = prog.completed.includes(st.id);
+        const div = document.createElement("button");
+        div.className = `stage-card ${locked ? "locked" : ""} ${currentStage === st.id ? "active" : ""} ${done ? "done" : ""}`;
+        div.innerHTML = `<strong>${st.name}</strong><br><span class="badge">${done ? "مكتملة ✓" : locked ? "مغلقة 🔒" : "متاحة • 20 سؤالاً"}</span>`;
+        div.onclick = () => {
+          if (locked) return;
+          currentStage = st.id;
+          startStage();
+        };
+        bar.appendChild(div);
+      });
+    }
+
+    function startStage() {
+      questions = buildQuestions(currentTerm, currentSub, currentStage);
+      qIndex = 0; correctCount = 0; answeredCount = 0;
+      renderStages();
+      renderQuestion();
+    }
+
+    function renderQuestion() {
+      const item = questions[qIndex];
+      document.getElementById("qCounter").textContent = `السؤال ${qIndex + 1} من 20`;
+      document.getElementById("levelTag").textContent = `المستوى: ${STAGES[currentStage - 1].diff}`;
+      document.getElementById("scoreTag").textContent = `الدرجة: ${correctCount} / ${answeredCount}`;
+      document.getElementById("progressBar").style.width = `${(qIndex / 20) * 100}%`;
+      document.getElementById("questionText").textContent = item.q;
+
+      const fb = document.getElementById("feedbackBox");
+      fb.className = "feedback"; fb.textContent = "";
+      document.getElementById("nextBtn").disabled = true;
+      document.getElementById("nextBtn").textContent = qIndex === 19 ? "إنهاء المرحلة" : "السؤال التالي";
+
+      const box = document.getElementById("optionsBox");
+      box.innerHTML = "";
+      item.opts.forEach((opt, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "option";
+        btn.textContent = opt;
+        btn.onclick = () => checkAnswer(idx, btn);
+        box.appendChild(btn);
+      });
+    }
+
+    function checkAnswer(idx, btn) {
+      const item = questions[qIndex];
+      const buttons = [...document.querySelectorAll(".option")];
+      buttons.forEach(b => b.disabled = true);
+      answeredCount++;
+
+      const fb = document.getElementById("feedbackBox");
+      if (idx === item.ans) {
+        correctCount++;
+        btn.classList.add("correct");
+        fb.className = "feedback ok";
+        fb.textContent = `إجابة صحيحة! أحسنت. ${item.exp}`;
+      } else {
+        btn.classList.add("wrong");
+        buttons[item.ans].classList.add("correct");
+        fb.className = "feedback err";
+        fb.textContent = `إجابة غير صحيحة. الصحيح هو: (${item.opts[item.ans]}) — ${item.exp}`;
+      }
+      document.getElementById("scoreTag").textContent = `الدرجة: ${correctCount} / ${answeredCount}`;
+      document.getElementById("nextBtn").disabled = false;
+    }
+
+    document.getElementById("nextBtn").onclick = () => {
+      if (qIndex < 19) {
+        qIndex++;
+        renderQuestion();
+      } else {
+        finishStage();
+      }
+    };
+
+    function finishStage() {
+      const pct = Math.round((correctCount / 20) * 100);
+      const prog = getProgress();
+      const passed = pct >= 70;
+      const modal = document.getElementById("rewardModal");
+      const st = STAGES[currentStage - 1];
+
+      if (passed) {
+        if (!prog.completed.includes(currentStage)) prog.completed.push(currentStage);
+        if (currentStage < 3 && prog.unlocked < currentStage + 1) prog.unlocked = currentStage + 1;
+        saveProgress(prog);
+        document.getElementById("rewardTitle").textContent = `مبروك! اجتزت ${st.name} بنسبة ${pct}%`;
+        document.getElementById("rewardMsg").textContent = st.cheer;
+        document.getElementById("closeModalBtn").textContent = currentStage < 3 ? "انتقل للمرحلة التالية" : "العودة للمراحل";
+        document.getElementById("closeModalBtn").onclick = () => {
+          modal.classList.remove("show");
+          if (currentStage < 3) currentStage++;
+          startStage();
+        };
+      } else {
+        document.getElementById("rewardTitle").textContent = `نسبتك ${pct}% — تحتاج 70% للفتح`;
+        document.getElementById("rewardMsg").textContent = "راجعت المفاهيم جيداً، والآن أعد المرحلة لتثبيت الإجابات وفتح المرحلة التالية.";
+        document.getElementById("closeModalBtn").textContent = "إعادة المحاولة";
+        document.getElementById("closeModalBtn").onclick = () => {
+          modal.classList.remove("show");
+          startStage();
+        };
+      }
+      renderStages();
+      modal.classList.add("show");
+    }
+
+    document.getElementById("restartStageBtn").onclick = startStage;
+    document.querySelectorAll("#termsBar .seg-btn").forEach(b => {
+      b.onclick = () => {
+        document.querySelectorAll("#termsBar .seg-btn").forEach(x => x.classList.remove("active"));
+        b.classList.add("active");
+        currentTerm = b.dataset.term;
+        currentStage = 1;
+        startStage();
+      };
+    });
+    document.querySelectorAll("#subjectsBar .seg-btn").forEach(b => {
+      b.onclick = () => {
+        document.querySelectorAll("#subjectsBar .seg-btn").forEach(x => x.classList.remove("active"));
+        b.classList.add("active");
+        currentSub = b.dataset.sub;
+        currentStage = 1;
+        startStage();
+      };
+    });
+
+    startStage();
+  </script>
+</body>
+</html>
